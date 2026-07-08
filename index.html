@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Рутина</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #FDECC8;
+    color: #29140F;
+    padding-bottom: 28px;
+    transition: background .15s ease;
+  }
+  .app-shell { max-width: 480px; margin: 0 auto; padding: 18px 16px 8px; }
+  body.in-telegram .app-shell { padding-top: calc(18px + var(--tg-safe-top, 40px)); }
+
+  /* ---------- header ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .topbar .greet { font-size: 22px; font-weight: 800; color: #29140F; }
+  .topbar .greet span { display: block; font-size: 13px; font-weight: 500; color: #8A6A3A; margin-top: 2px; }
+  .gear-btn {
+    width: 42px; height: 42px; border-radius: 14px; background: #FFFFFF;
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+    border: 2px solid #29140F; cursor: pointer; box-shadow: 3px 3px 0 #29140F;
+  }
+  .gear-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #29140F; }
+
+  /* ---------- summary hero ---------- */
+  .hero {
+    background: #D6303A; border: 3px solid #29140F; border-radius: 26px;
+    padding: 18px; margin-bottom: 16px; box-shadow: 5px 5px 0 #29140F;
+  }
+  .hero-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .hero-top img { width: 58px; height: 58px; object-fit: contain; }
+  .hero-top .msg { color: #FFF7E0; font-size: 15px; font-weight: 700; line-height: 1.35; }
+  .hero-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+  .hero-stat { background: rgba(255,255,255,0.18); border-radius: 14px; padding: 8px 4px; text-align: center; }
+  .hero-stat .v { color: #FFF7E0; font-size: 16px; font-weight: 800; line-height: 1.1; }
+  .hero-stat .l { color: #FFE9A8; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; margin-top: 3px; }
+
+  /* ---------- nav grid ---------- */
+  .nav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .nav-card {
+    background: #FFC93C; border: 3px solid #29140F; border-radius: 22px;
+    padding: 0; box-shadow: 4px 4px 0 #29140F; cursor: pointer; position: relative;
+    overflow: hidden; transition: transform .08s ease; height: 320px;
+  }
+  .nav-card:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #29140F; }
+  .nav-card .fig { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+  .nav-card .fig img { width: auto; height: 108%; object-fit: contain; object-position: center bottom; }
+  .nav-card .fav {
+    position: absolute; top: 10px; right: 10px; min-width: 34px; height: 26px; padding: 0 8px; border-radius: 20px;
+    background: rgba(41,20,15,0.55); color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; z-index: 2;
+  }
+  .nav-card .check-toggle {
+    width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    background: #fff; border: 3px solid #29140F; display: flex; align-items: center;
+    justify-content: center; font-size: 15px; font-weight: 900; color: #29140F;
+  }
+  .nav-card .check-toggle.done { background: #4CAF7D; color: #fff; }
+  .nav-card .info {
+    position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2;
+    background: rgba(255,255,255,0.9); border: 2px solid #29140F; border-radius: 14px; padding: 8px 12px;
+  }
+  .nav-card .info:has(.check-toggle) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .nav-card .t { font-size: 14px; font-weight: 800; color: #29140F; }
+  .nav-card .s { font-size: 11px; margin-top: 1px; font-weight: 600; color: #6B5D46; }
+  .nav-card.c-blue   { background: #6FA8DC; }
+  .nav-card.c-orange { background: #F2994A; }
+  .nav-card.c-green  { background: #8FC98A; }
+  .nav-card.c-teal   { background: #6FC7C0; }
+  .nav-card.c-pink   { background: #E792C0; }
+  .nav-card.c-yellow { background: #FFC93C; }
+  .nav-card .badge {
+    position: absolute; top: 8px; right: 8px; background: #4CAF7D; color: #fff;
+    font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 20px;
+  }
+
+  /* ---------- generic page ---------- */
+  .page { display: none; }
+  .page.active { display: block; }
+  #home.page { display: block; }
+  #home.hidden { display: none; }
+
+  .page-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; position: relative; z-index: 5; }
+  .back-btn {
+    width: 40px; height: 40px; border-radius: 12px; background: #FFF;
+    border: 2px solid #29140F; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer; box-shadow: 3px 3px 0 #29140F; position: relative; z-index: 3;
+  }
+  .back-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #29140F; }
+  .page-title { font-size: 20px; font-weight: 800; }
+
+  .section-hero {
+    position: relative; height: 584px; margin: -48px -16px 16px; overflow: visible;
+    display: flex; align-items: flex-start; justify-content: center; padding-top: 0;
+  }
+  .section-hero img { width: auto; height: 460px; object-fit: contain; object-position: center top; }
+  .section-hero .txt {
+    position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 2;
+    background: rgba(255,255,255,0.94); border: 3px solid #29140F; border-radius: 16px; padding: 12px 14px;
+    font-size: 13px; font-weight: 700; color: #29140F; line-height: 1.4; box-shadow: 4px 4px 0 #29140F;
+  }
+  .section-hero .txt .h { display: block; font-size: 17px; font-weight: 900; margin-bottom: 3px; }
+
+  .card { background: #fff; border: 3px solid #29140F; border-radius: 20px; padding: 16px; margin-bottom: 12px; box-shadow: 4px 4px 0 #29140F; }
+
+  /* habit checklist */
+  .habit-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 2px dashed #F4D28A; }
+  .habit-row:last-child { border-bottom: none; }
+  .habit-row img { width: 46px; height: 46px; object-fit: contain; }
+  .habit-row .name { flex: 1; font-size: 15px; font-weight: 700; }
+  .check {
+    width: 30px; height: 30px; border-radius: 10px; border: 3px solid #29140F; background: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; flex-shrink: 0;
+  }
+  .check.done { background: #4CAF7D; color: #fff; }
+
+  /* forms */
+  label.field-label { font-size: 12px; font-weight: 700; color: #8A6A3A; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 6px; }
+  input[type=number], input[type=text] {
+    width: 100%; padding: 12px 14px; border-radius: 14px; border: 2px solid #F0C24A;
+    font-size: 16px; font-weight: 600; color: #29140F; background: #FDECC8; margin-bottom: 12px;
+  }
+  input:focus { outline: none; border-color: #D6303A; }
+  .btn {
+    width: 100%; padding: 14px; border-radius: 16px; border: 3px solid #29140F; background: #D6303A;
+    color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 4px 4px 0 #29140F;
+  }
+  .btn:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #29140F; }
+  .btn.secondary { background: #fff; color: #29140F; }
+  .btn.small { width: auto; padding: 10px 16px; font-size: 13px; box-shadow: 3px 3px 0 #29140F; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .list-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; border-bottom: 2px dashed #F4D28A; }
+  .list-item:last-child { border-bottom: none; }
+  .list-item .li-name { font-size: 14px; font-weight: 700; }
+  .list-item .li-sub { font-size: 12px; color: #8A6A3A; }
+  .li-del { color: #8B1E1E; font-weight: 800; font-size: 18px; cursor: pointer; padding: 4px 8px; }
+
+  .empty { text-align: center; color: #A8823A; font-size: 13px; padding: 18px 0; font-weight: 600; }
+
+  .progress-track { height: 14px; background: #FDECC8; border: 2px solid #29140F; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+  .progress-fill { height: 100%; background: #4CAF7D; }
+
+  .goal-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .goal-row .big { font-size: 26px; font-weight: 800; }
+  .goal-row .of { font-size: 13px; color: #8A6A3A; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ============ HOME ============ -->
+  <div id="home">
+    <div class="topbar">
+      <div class="greet" id="greetTxt">Привет!<span id="dateTxt"></span></div>
+      <div class="gear-btn" onclick="openPage('settings')">⚙️</div>
+    </div>
+
+    <div class="hero">
+      <div class="hero-top">
+        <img id="heroFrog" src="assets/frog-celebrate.png" alt="">
+        <div class="msg" id="heroMsg">Загружаю сводку…</div>
+      </div>
+      <div class="hero-grid">
+        <div class="hero-stat"><div class="v" id="sumRoutine">0/4</div><div class="l">Рутина</div></div>
+        <div class="hero-stat"><div class="v" id="sumCalories">0</div><div class="l">Ккал</div></div>
+        <div class="hero-stat"><div class="v" id="sumSteps">0</div><div class="l">Шаги</div></div>
+        <div class="hero-stat"><div class="v" id="sumWeight">—</div><div class="l">Вес</div></div>
+      </div>
+    </div>
+
+    <div class="nav-grid">
+      <div class="nav-card c-blue" onclick="openPage('routine')">
+        <div class="fig"><span class="fav" id="routineBadge">0/4</span><img src="assets/frog-meditate.png" alt=""></div>
+        <div class="info"><div class="t">Утро</div><div class="s">рутина дня</div></div>
+      </div>
+      <div class="nav-card c-orange" onclick="openPage('food')">
+        <div class="fig"><img src="assets/frog-food-home.png" alt=""></div>
+        <div class="info"><div class="t">Питание</div><div class="s" id="foodSub">0 ккал</div></div>
+      </div>
+      <div class="nav-card c-green" onclick="openPage('workout')">
+        <div class="fig"><img src="assets/frog-workout-home.png" alt=""></div>
+        <div class="info"><div class="t">Тренировки</div><div class="s" id="workoutSub">резинки</div></div>
+      </div>
+      <div class="nav-card c-teal" onclick="openPage('walk')">
+        <div class="fig"><img src="assets/frog-umbrella-home.png" alt=""></div>
+        <div class="info"><div class="t">Прогулка</div><div class="s" id="walkSub">0 шагов</div></div>
+      </div>
+      <div class="nav-card c-pink" onclick="openPage('weight')">
+        <div class="fig"><img src="assets/frog-weight-home.png" alt=""></div>
+        <div class="info"><div class="t">Вес</div><div class="s" id="weightSub">не указан</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ROUTINE ============ -->
+  <div class="page" id="page-routine">
+    <div class="page-head"><div class="back-btn" onclick="closePage()">←</div><div class="page-title">Утренняя рутина</div></div>
+    <div class="nav-grid" id="routineList"></div>
+  </div>
+
+  <!-- ============ FOOD ============ -->
+  <div class="page" id="page-food">
+    <div class="page-head"><div class="back-btn" onclick="closePage()">←</div></div>
+    <div class="section-hero"><img src="assets/frog-food.png" alt=""><div class="txt"><span class="h">Питание</span>Впиши калории каждого приёма пищи — сложу за день и сравню с нормой.</div></div>
+    <div class="card">
+      <div class="goal-row"><div class="big" id="foodTotal">0</div><div class="of" id="foodGoalTxt">из 0 ккал</div></div>
+      <div class="progress-track"><div class="progress-fill" id="foodProgress" style="width:0%"></div></div>
+    </div>
+    <div class="card">
+      <div class="goal-row"><div class="big" id="balanceTotal">0</div><div class="of">баланс ккал (съедено − сожжено на прогулке)</div></div>
+    </div>
+    <div class="card">
+      <label class="field-label">Что съела</label>
+      <input type="text" id="foodName" placeholder="например, овсянка с бананом">
+      <label class="field-label">Калории</label>
+      <input type="number" id="foodKcal" placeholder="0">
+      <button class="btn" onclick="addFood()">Добавить</button>
+    </div>
+    <div class="card">
+      <div id="foodList"></div>
+    </div>
+  </div>
+
+  <!-- ============ WORKOUT ============ -->
+  <div class="page" id="page-workout">
+    <div class="page-head"><div class="back-btn" onclick="closePage()">←</div></div>
+    <div class="section-hero"><img src="assets/frog-workout.png" alt=""><div class="txt"><span class="h">Тренировки</span>Упражнения с фитнес-резинками. Отметь, что сделала сегодня.</div></div>
+    <div class="card">
+      <button class="btn secondary" id="restDayBtn" onclick="toggleRestDay()">Сегодня день отдыха</button>
+    </div>
+    <div class="card">
+      <label class="field-label">Упражнение</label>
+      <input type="text" id="wName" placeholder="например, приседания с резинкой">
+      <div class="row2">
+        <div><label class="field-label">Подходы</label><input type="number" id="wSets" placeholder="3"></div>
+        <div><label class="field-label">Повторы</label><input type="number" id="wReps" placeholder="15"></div>
+      </div>
+      <button class="btn" onclick="addWorkout()">Добавить</button>
+    </div>
+    <div class="card"><div id="workoutList"></div></div>
+  </div>
+
+  <!-- ============ WALK ============ -->
+  <div class="page" id="page-walk">
+    <div class="page-head"><div class="back-btn" onclick="closePage()">←</div></div>
+    <div class="section-hero"><img src="assets/frog-umbrella.png" alt=""><div class="txt"><span class="h">Прогулка</span>Шаги вписываешь сама — Mini App не имеет доступа к шагомеру телефона.</div></div>
+    <div class="card">
+      <div class="goal-row"><div class="big" id="walkTotal">0</div><div class="of" id="walkGoalTxt">из 0 шагов</div></div>
+      <div class="progress-track"><div class="progress-fill" id="walkProgress" style="width:0%"></div></div>
+      <label class="field-label">Шаги сегодня</label>
+      <input type="number" id="walkInput" placeholder="0" oninput="document.getElementById('walkBurnedInput').value = estimateBurned(parseInt(this.value)||0)">
+      <label class="field-label">Сожжено калорий (можно поправить)</label>
+      <input type="number" id="walkBurnedInput" placeholder="0">
+      <button class="btn" onclick="saveWalk()">Сохранить</button>
+    </div>
+  </div>
+
+  <!-- ============ WEIGHT ============ -->
+  <div class="page" id="page-weight">
+    <div class="page-head"><div class="back-btn" onclick="closePage()">←</div></div>
+    <div class="section-hero"><img src="assets/frog-weight.png" alt=""><div class="txt"><span class="h">Вес</span><span id="weightHeroTxt">Отмечай вес — покажу прогресс к цели.</span></div></div>
+    <div class="card" id="weightProgressCard" style="display:none">
+      <div class="goal-row"><div class="big" id="weightCurrent">—</div><div class="of" id="weightGoalTxt">цель — кг</div></div>
+      <div class="progress-track"><div class="progress-fill" id="weightProgress" style="width:0%"></div></div>
+    </div>
+    <div class="card">
+      <label class="field-label">Текущий вес, кг</label>
+      <input type="number" step="0.1" id="weightInput" placeholder="0">
+      <button class="btn" onclick="addWeight()">Записать</button>
+    </div>
+    <div class="card"><div id="weightList"></div></div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div class="page" id="page-settings">
+    <div class="page-head"><div class="back-btn" onclick="closePage()">←</div></div>
+    <div class="section-hero"><img src="assets/frog-coffee.png" alt=""><div class="txt"><span class="h">Настройки</span>Стартовые цифры для расчёта прогресса — вводишь один раз.</div></div>
+    <div class="card">
+      <label class="field-label">Стартовый вес, кг</label>
+      <input type="number" step="0.1" id="setStart" placeholder="68">
+      <label class="field-label">Целевой вес, кг</label>
+      <input type="number" step="0.1" id="setGoalWeight" placeholder="58">
+      <label class="field-label">Норма калорий в день</label>
+      <input type="number" id="setGoalKcal" placeholder="1500">
+      <label class="field-label">Цель по шагам в день</label>
+      <input type="number" id="setGoalSteps" placeholder="8000">
+      <button class="btn" onclick="saveSettings()">Сохранить</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+if (tg) {
+  document.body.classList.add('in-telegram'); tg.ready(); tg.expand();
+  tg.BackButton.onClick(() => closePage());
+}
+
+const todayKey = () => new Date().toISOString().slice(0,10);
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch(e) { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+const HABITS = [
+  { id: 'wakeup', name: 'Подъём', img: 'assets/frog-wakeup.png', color: '#FFC93C' },
+  { id: 'meditate', name: 'Медитация', img: 'assets/frog-meditate.png', color: '#6FA8DC' },
+  { id: 'reading', name: 'Чтение', img: 'assets/frog-reading.png', color: '#E792C0' },
+  { id: 'affirm', name: 'Аффирмации', img: 'assets/frog-affirmations.png', color: '#8FC98A' }
+];
+
+function todayData() {
+  const key = 'day_' + todayKey();
+  return load(key, { habits: {}, food: [], workout: [], steps: 0 });
+}
+function saveTodayData(d) { save('day_' + todayKey(), d); }
+
+function settings() {
+  return load('settings', { start: null, goalWeight: null, goalKcal: 1500, goalSteps: 8000 });
+}
+
+// ---------- navigation ----------
+const PAGE_COLORS = {
+  routine: '#6FA8DC', food: '#F2994A', workout: '#8FC98A',
+  walk: '#6FC7C0', weight: '#E792C0', settings: '#FFC93C'
+};
+const HOME_BG = '#FDECC8';
+function openPage(name) {
+  document.getElementById('home').classList.add('hidden');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.body.style.background = PAGE_COLORS[name] || HOME_BG;
+  document.documentElement.style.setProperty('--accent', PAGE_COLORS[name] || HOME_BG);
+  if (tg) tg.BackButton.show();
+  if (name === 'routine') renderRoutine();
+  if (name === 'food') renderFood();
+  if (name === 'workout') renderWorkout();
+  if (name === 'walk') renderWalk();
+  if (name === 'weight') renderWeight();
+  if (name === 'settings') renderSettings();
+}
+function closePage() {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('home').classList.remove('hidden');
+  document.body.style.background = HOME_BG;
+  if (tg) tg.BackButton.hide();
+  renderHome();
+}
+
+// ---------- home ----------
+function renderHome() {
+  const d = todayData();
+  const s = settings();
+  const doneCount = HABITS.filter(h => d.habits[h.id]).length;
+  document.getElementById('sumRoutine').textContent = doneCount + '/' + HABITS.length;
+  document.getElementById('routineBadge').textContent = doneCount + '/' + HABITS.length;
+
+  const kcalTotal = d.food.reduce((a,f) => a + f.kcal, 0);
+  document.getElementById('sumCalories').textContent = kcalTotal;
+  document.getElementById('foodSub').textContent = kcalTotal + ' ккал';
+
+  document.getElementById('sumSteps').textContent = d.steps || 0;
+  document.getElementById('walkSub').textContent = (d.steps || 0) + ' шагов';
+
+  const weights = load('weights', []);
+  const lastW = weights.length ? weights[weights.length-1].kg : null;
+  document.getElementById('sumWeight').textContent = lastW ? lastW + 'кг' : '—';
+  document.getElementById('weightSub').textContent = lastW ? lastW + ' кг' : 'не указан';
+
+  document.getElementById('workoutSub').textContent = d.restDay ? 'день отдыха' : (d.workout.length ? d.workout.length + ' упр.' : 'резинки');
+
+  const dateStr = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' });
+  document.getElementById('dateTxt').textContent = dateStr;
+
+  const heroFrog = document.getElementById('heroFrog');
+  const heroMsg = document.getElementById('heroMsg');
+  if (doneCount === HABITS.length && HABITS.length > 0) {
+    heroFrog.src = 'assets/frog-celebrate.png';
+    heroMsg.textContent = 'Вся утренняя рутина выполнена — красавица!';
+  } else if (doneCount === 0) {
+    heroFrog.src = 'assets/frog-sad.png';
+    heroMsg.textContent = 'Рутина ещё не начата сегодня';
+  } else {
+    heroFrog.src = 'assets/frog-meditate.png';
+    heroMsg.textContent = 'Выполнено ' + doneCount + ' из ' + HABITS.length + ' — продолжай!';
+  }
+}
+
+// ---------- routine ----------
+function renderRoutine() {
+  const d = todayData();
+  const el = document.getElementById('routineList');
+  el.innerHTML = HABITS.map(h => {
+    const done = !!d.habits[h.id];
+    return `
+    <div class="nav-card" style="background:${h.color}" onclick="toggleHabit('${h.id}')">
+      <div class="fig"><img src="${h.img}" alt=""></div>
+      <div class="info">
+        <div><div class="t">${h.name}</div><div class="s">${done ? 'сделано' : 'нажми, если сделала'}</div></div>
+        <span class="check-toggle ${done ? 'done' : ''}">${done ? '✓' : ''}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+function toggleHabit(id) {
+  const d = todayData();
+  d.habits[id] = !d.habits[id];
+  saveTodayData(d);
+  renderRoutine();
+}
+
+// ---------- food ----------
+function renderFood() {
+  const d = todayData();
+  const s = settings();
+  const total = d.food.reduce((a,f) => a + f.kcal, 0);
+  document.getElementById('foodTotal').textContent = total;
+  document.getElementById('foodGoalTxt').textContent = 'из ' + (s.goalKcal || 0) + ' ккал';
+  const pct = s.goalKcal ? Math.min(100, Math.round(total / s.goalKcal * 100)) : 0;
+  document.getElementById('foodProgress').style.width = pct + '%';
+  document.getElementById('balanceTotal').textContent = total - (d.burned || 0);
+
+  const list = document.getElementById('foodList');
+  list.innerHTML = d.food.length ? d.food.map((f,i) => `
+    <div class="list-item">
+      <div><div class="li-name">${f.name}</div><div class="li-sub">${f.kcal} ккал</div></div>
+      <div class="li-del" onclick="delFood(${i})">×</div>
+    </div>`).join('') : '<div class="empty">Пока ничего не добавлено</div>';
+}
+function addFood() {
+  const name = document.getElementById('foodName').value.trim() || 'Приём пищи';
+  const kcal = parseInt(document.getElementById('foodKcal').value) || 0;
+  if (!kcal) return;
+  const d = todayData();
+  d.food.push({ name, kcal });
+  saveTodayData(d);
+  document.getElementById('foodName').value = '';
+  document.getElementById('foodKcal').value = '';
+  renderFood();
+}
+function delFood(i) {
+  const d = todayData();
+  d.food.splice(i,1);
+  saveTodayData(d);
+  renderFood();
+}
+
+// ---------- workout ----------
+function renderWorkout() {
+  const d = todayData();
+  const list = document.getElementById('workoutList');
+  list.innerHTML = d.workout.length ? d.workout.map((w,i) => `
+    <div class="list-item">
+      <div><div class="li-name">${w.name}</div><div class="li-sub">${w.sets}×${w.reps}</div></div>
+      <div class="li-del" onclick="delWorkout(${i})">×</div>
+    </div>`).join('') : '<div class="empty">Ещё нет упражнений сегодня</div>';
+  const btn = document.getElementById('restDayBtn');
+  btn.textContent = d.restDay ? 'Сегодня день отдыха ✓' : 'Сегодня день отдыха';
+  btn.style.background = d.restDay ? '#4CAF7D' : '';
+  btn.style.color = d.restDay ? '#fff' : '';
+}
+function toggleRestDay() {
+  const d = todayData();
+  d.restDay = !d.restDay;
+  saveTodayData(d);
+  renderWorkout();
+}
+function addWorkout() {
+  const name = document.getElementById('wName').value.trim();
+  const sets = parseInt(document.getElementById('wSets').value) || 0;
+  const reps = parseInt(document.getElementById('wReps').value) || 0;
+  if (!name) return;
+  const d = todayData();
+  d.workout.push({ name, sets, reps });
+  saveTodayData(d);
+  document.getElementById('wName').value = '';
+  document.getElementById('wSets').value = '';
+  document.getElementById('wReps').value = '';
+  renderWorkout();
+}
+function delWorkout(i) {
+  const d = todayData();
+  d.workout.splice(i,1);
+  saveTodayData(d);
+  renderWorkout();
+}
+
+// ---------- walk ----------
+function estimateBurned(steps) { return Math.round(steps * 0.04); }
+function renderWalk() {
+  const d = todayData();
+  const s = settings();
+  document.getElementById('walkTotal').textContent = d.steps || 0;
+  document.getElementById('walkGoalTxt').textContent = 'из ' + (s.goalSteps || 0) + ' шагов';
+  const pct = s.goalSteps ? Math.min(100, Math.round((d.steps||0) / s.goalSteps * 100)) : 0;
+  document.getElementById('walkProgress').style.width = pct + '%';
+  document.getElementById('walkInput').value = d.steps || '';
+  document.getElementById('walkBurnedInput').value = (d.burned !== undefined && d.burned !== null) ? d.burned : estimateBurned(d.steps || 0);
+}
+function saveWalk() {
+  const steps = parseInt(document.getElementById('walkInput').value) || 0;
+  const burned = parseInt(document.getElementById('walkBurnedInput').value) || 0;
+  const d = todayData();
+  d.steps = steps;
+  d.burned = burned;
+  saveTodayData(d);
+  renderWalk();
+}
+
+// ---------- weight ----------
+function renderWeight() {
+  const s = settings();
+  const weights = load('weights', []);
+  const last = weights.length ? weights[weights.length-1].kg : null;
+  const heroTxt = document.getElementById('weightHeroTxt');
+  if (last && s.goalWeight) {
+    const diff = (last - s.goalWeight).toFixed(1);
+    heroTxt.textContent = diff > 0 ? `До цели осталось ${diff} кг` : 'Цель по весу достигнута!';
+  } else {
+    heroTxt.textContent = 'Отмечай вес — покажу прогресс к цели.';
+  }
+
+  const progressCard = document.getElementById('weightProgressCard');
+  if (last && s.goalWeight && s.start) {
+    progressCard.style.display = '';
+    document.getElementById('weightCurrent').textContent = last + ' кг';
+    document.getElementById('weightGoalTxt').textContent = 'цель ' + s.goalWeight + ' кг';
+    const total = s.start - s.goalWeight;
+    const done = s.start - last;
+    const pct = total !== 0 ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
+    document.getElementById('weightProgress').style.width = pct + '%';
+  } else {
+    progressCard.style.display = 'none';
+  }
+
+  const list = document.getElementById('weightList');
+  const rows = weights.slice().reverse().slice(0,14);
+  list.innerHTML = rows.length ? rows.map((w,idx) => {
+    const realIdx = weights.length-1-idx;
+    const prev = realIdx > 0 ? weights[realIdx-1].kg : null;
+    let trend = '';
+    if (prev !== null) {
+      const d = +(w.kg - prev).toFixed(1);
+      trend = d < 0 ? `<span style="color:#2E7D4F">▼ ${Math.abs(d)}</span>` : d > 0 ? `<span style="color:#B23A2E">▲ ${d}</span>` : '<span style="color:#8A6A3A">= 0</span>';
+    }
+    return `
+    <div class="list-item">
+      <div><div class="li-name">${w.kg} кг ${trend}</div><div class="li-sub">${w.date}</div></div>
+      <div class="li-del" onclick="delWeight(${realIdx})">×</div>
+    </div>`;
+  }).join('') : '<div class="empty">Записей пока нет</div>';
+}
+function addWeight() {
+  const kg = parseFloat(document.getElementById('weightInput').value);
+  if (!kg) return;
+  const weights = load('weights', []);
+  weights.push({ kg, date: new Date().toLocaleDateString('ru-RU') });
+  save('weights', weights);
+  document.getElementById('weightInput').value = '';
+  renderWeight();
+}
+function delWeight(i) {
+  const weights = load('weights', []);
+  weights.splice(i,1);
+  save('weights', weights);
+  renderWeight();
+}
+
+// ---------- settings ----------
+function renderSettings() {
+  const s = settings();
+  document.getElementById('setStart').value = s.start || '';
+  document.getElementById('setGoalWeight').value = s.goalWeight || '';
+  document.getElementById('setGoalKcal').value = s.goalKcal || '';
+  document.getElementById('setGoalSteps').value = s.goalSteps || '';
+}
+function saveSettings() {
+  const s = {
+    start: parseFloat(document.getElementById('setStart').value) || null,
+    goalWeight: parseFloat(document.getElementById('setGoalWeight').value) || null,
+    goalKcal: parseInt(document.getElementById('setGoalKcal').value) || 1500,
+    goalSteps: parseInt(document.getElementById('setGoalSteps').value) || 8000
+  };
+  save('settings', s);
+  closePage();
+}
+
+// ---------- init ----------
+const hour = new Date().getHours();
+document.getElementById('greetTxt').innerHTML =
+  (hour < 6 ? 'Доброй ночи, Анна!' : hour < 12 ? 'Доброе утро, Анна!' : hour < 18 ? 'Добрый день, Анна!' : 'Добрый вечер, Анна!') +
+  '<span id="dateTxt"></span>';
+renderHome();
+</script>
+</body>
+</html>
