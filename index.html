@@ -152,16 +152,71 @@
   .goal-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
   .goal-row .big { font-size: 26px; font-weight: 800; }
   .goal-row .of { font-size: 13px; color: #8A6A3A; font-weight: 600; }
+
+  /* ---------- date bar ---------- */
+  .datebar {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+    background: #FFFFFF; border: 3px solid #29140F; border-radius: 18px;
+    padding: 6px; box-shadow: 4px 4px 0 #29140F; transition: background .15s ease;
+  }
+  body.past-day .datebar { background: #FCD9B6; }
+  .date-arrow {
+    width: 40px; height: 40px; border-radius: 12px; border: 2px solid #29140F;
+    background: #FFC93C; font-size: 22px; font-weight: 900; color: #29140F;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .date-arrow:active { transform: translate(1px,1px); }
+  .date-arrow:disabled { opacity: .3; cursor: default; }
+  .date-center { position: relative; flex: 1; text-align: center; font-weight: 800; font-size: 15px; color: #29140F; cursor: pointer; padding: 4px 0; }
+  .date-center .sub { display: block; font-size: 11px; font-weight: 600; color: #8A6A3A; margin-top: 1px; }
+  .date-center input[type=date] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; border: none; cursor: pointer; }
+
+  /* ---------- past-day banner ---------- */
+  #pastBanner { display: none; }
+  body.past-day #pastBanner {
+    display: block; background: #D6303A; color: #FFF7E0; font-weight: 700;
+    font-size: 13px; text-align: center; padding: 9px 12px; border: 3px solid #29140F;
+    border-radius: 14px; margin-bottom: 12px; box-shadow: 3px 3px 0 #29140F;
+  }
+  #pastBanner b { color: #fff; }
+  #pastBanner .today-link { text-decoration: underline; cursor: pointer; }
+
+  /* ---------- progress / charts ---------- */
+  .seg { display: flex; gap: 8px; margin-bottom: 12px; }
+  .seg-btn {
+    flex: 1; padding: 11px 6px; border-radius: 14px; border: 3px solid #29140F;
+    background: #fff; font-weight: 800; font-size: 13px; color: #29140F; cursor: pointer;
+    box-shadow: 3px 3px 0 #29140F;
+  }
+  .seg-btn.active { background: #D6303A; color: #fff; }
+  .seg-btn:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 #29140F; }
+  .chart-title { font-size: 17px; font-weight: 900; color: #29140F; }
+  .chart-sub { font-size: 12px; font-weight: 600; color: #8A6A3A; margin: 2px 0 10px; }
+  .chart-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .chart-wrap svg { display: block; }
+  .chart-empty { text-align: center; color: #A8823A; font-size: 13px; padding: 24px 0; font-weight: 600; }
 </style>
 </head>
 <body>
 <div class="app-shell">
+
+  <div id="pastBanner">Вводишь данные за: <b id="pastBannerDate"></b> · <span class="today-link" onclick="jumpToday()">вернуться к сегодня</span></div>
 
   <!-- ============ HOME ============ -->
   <div id="home">
     <div class="topbar">
       <div class="greet" id="greetTxt">Привет!<span id="dateTxt"></span></div>
       <div class="gear-btn" onclick="openPage('settings')">⚙️</div>
+    </div>
+
+    <div class="datebar">
+      <button class="date-arrow" onclick="shiftDate(-1)">‹</button>
+      <div class="date-center">
+        <span id="dateLabel">Сегодня</span>
+        <span class="sub">нажми, чтобы выбрать день</span>
+        <input type="date" id="datePicker" onchange="pickDate(this.value)">
+      </div>
+      <button class="date-arrow" id="dateNext" onclick="shiftDate(1)">›</button>
     </div>
 
     <div class="hero">
@@ -197,6 +252,10 @@
       <div class="nav-card c-pink" onclick="openPage('weight')">
         <div class="fig"><img src="assets/frog-weight-home.png" alt=""></div>
         <div class="info"><div class="t">Вес</div><div class="s" id="weightSub">не указан</div></div>
+      </div>
+      <div class="nav-card c-yellow" onclick="openPage('progress')">
+        <div class="fig"><img src="assets/frog-celebrate.png" alt=""></div>
+        <div class="info"><div class="t">Прогресс</div><div class="s">графики и динамика</div></div>
       </div>
     </div>
   </div>
@@ -280,6 +339,31 @@
     <div class="card"><div id="weightList"></div></div>
   </div>
 
+  <!-- ============ PROGRESS ============ -->
+  <div class="page" id="page-progress">
+    <div class="page-head"><div class="back-btn" onclick="closePage()">←</div><div class="page-title">Прогресс</div></div>
+    <div class="seg">
+      <button class="seg-btn active" data-range="7" onclick="setRange(7,this)">Неделя</button>
+      <button class="seg-btn" data-range="30" onclick="setRange(30,this)">Месяц</button>
+      <button class="seg-btn" data-range="0" onclick="setRange(0,this)">Всё</button>
+    </div>
+    <div class="card">
+      <div class="chart-title">Шаги</div>
+      <div class="chart-sub" id="stepsSub"></div>
+      <div class="chart-wrap" id="stepsChart"></div>
+    </div>
+    <div class="card">
+      <div class="chart-title">Вес</div>
+      <div class="chart-sub" id="weightChartSub"></div>
+      <div class="chart-wrap" id="weightChart"></div>
+    </div>
+    <div class="card">
+      <div class="chart-title">Калории</div>
+      <div class="chart-sub" id="calSub"></div>
+      <div class="chart-wrap" id="calChart"></div>
+    </div>
+  </div>
+
   <!-- ============ SETTINGS ============ -->
   <div class="page" id="page-settings">
     <div class="page-head"><div class="back-btn" onclick="closePage()">←</div></div>
@@ -306,7 +390,12 @@ if (tg) {
   tg.BackButton.onClick(() => closePage());
 }
 
-const todayKey = () => new Date().toISOString().slice(0,10);
+// local (timezone-safe) YYYY-MM-DD key, so entries land on the right calendar day
+const localKey = (dt) => { const t = new Date(dt.getTime() - dt.getTimezoneOffset()*60000); return t.toISOString().slice(0,10); };
+const todayKey = () => localKey(new Date());
+// the day currently being viewed/edited (defaults to today, can be moved to the past)
+let currentDate = todayKey();
+let currentPage = 'home';
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch(e) { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
@@ -317,11 +406,50 @@ const HABITS = [
   { id: 'affirm', name: 'Аффирмации', img: 'assets/frog-affirmations.png', color: '#8FC98A' }
 ];
 
+// "today data" is really "the currently selected day's data"
 function todayData() {
-  const key = 'day_' + todayKey();
+  const key = 'day_' + currentDate;
   return load(key, { habits: {}, food: [], workout: [], steps: 0 });
 }
-function saveTodayData(d) { save('day_' + todayKey(), d); }
+function saveTodayData(d) { save('day_' + currentDate, d); }
+
+// ---------- date navigation ----------
+function fmtDateLabel(key) {
+  const d = new Date(key + 'T00:00:00');
+  const nice = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (key === todayKey()) return 'Сегодня, ' + nice;
+  if (key === localKey(y)) return 'Вчера, ' + nice;
+  return d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+}
+function refreshDateBar() {
+  const isToday = currentDate >= todayKey();
+  document.getElementById('dateLabel').textContent = fmtDateLabel(currentDate);
+  const dp = document.getElementById('datePicker');
+  dp.value = currentDate; dp.max = todayKey();
+  document.getElementById('dateNext').disabled = isToday;
+  document.body.classList.toggle('past-day', !isToday);
+  document.getElementById('pastBannerDate').textContent = fmtDateLabel(currentDate);
+}
+function rerender() {
+  const map = { home: renderHome, routine: renderRoutine, food: renderFood,
+    workout: renderWorkout, walk: renderWalk, weight: renderWeight,
+    progress: renderProgress, settings: renderSettings };
+  (map[currentPage] || renderHome)();
+}
+function shiftDate(delta) {
+  const d = new Date(currentDate + 'T00:00:00');
+  d.setDate(d.getDate() + delta);
+  const key = localKey(d);
+  if (key > todayKey()) return;
+  currentDate = key; refreshDateBar(); rerender();
+}
+function pickDate(v) {
+  if (!v) return;
+  if (v > todayKey()) v = todayKey();
+  currentDate = v; refreshDateBar(); rerender();
+}
+function jumpToday() { currentDate = todayKey(); refreshDateBar(); rerender(); }
 
 function settings() {
   return load('settings', { start: null, goalWeight: null, goalKcal: 1500, goalSteps: 8000 });
@@ -330,10 +458,11 @@ function settings() {
 // ---------- navigation ----------
 const PAGE_COLORS = {
   routine: '#6FA8DC', food: '#F2994A', workout: '#8FC98A',
-  walk: '#6FC7C0', weight: '#E792C0', settings: '#FFC93C'
+  walk: '#6FC7C0', weight: '#E792C0', progress: '#FFC93C', settings: '#FFC93C'
 };
 const HOME_BG = '#FDECC8';
 function openPage(name) {
+  currentPage = name;
   document.getElementById('home').classList.add('hidden');
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
@@ -345,9 +474,11 @@ function openPage(name) {
   if (name === 'workout') renderWorkout();
   if (name === 'walk') renderWalk();
   if (name === 'weight') renderWeight();
+  if (name === 'progress') renderProgress();
   if (name === 'settings') renderSettings();
 }
 function closePage() {
+  currentPage = 'home';
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('home').classList.remove('hidden');
   document.body.style.background = HOME_BG;
@@ -370,14 +501,14 @@ function renderHome() {
   document.getElementById('sumSteps').textContent = d.steps || 0;
   document.getElementById('walkSub').textContent = (d.steps || 0) + ' шагов';
 
-  const weights = load('weights', []);
+  const weights = loadWeights();
   const lastW = weights.length ? weights[weights.length-1].kg : null;
   document.getElementById('sumWeight').textContent = lastW ? lastW + 'кг' : '—';
   document.getElementById('weightSub').textContent = lastW ? lastW + ' кг' : 'не указан';
 
   document.getElementById('workoutSub').textContent = d.restDay ? 'день отдыха' : (d.workout.length ? d.workout.length + ' упр.' : 'резинки');
 
-  const dateStr = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' });
+  const dateStr = new Date(currentDate + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' });
   document.getElementById('dateTxt').textContent = dateStr;
 
   const heroFrog = document.getElementById('heroFrog');
@@ -516,9 +647,24 @@ function saveWalk() {
 }
 
 // ---------- weight ----------
+// convert legacy "дд.мм.гггг" to ISO; migrate & keep the weights list sorted by date
+function ruToIso(str) {
+  if (!str) return null;
+  const m = String(str).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (!m) return null;
+  return m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0');
+}
+function loadWeights() {
+  let w = load('weights', []);
+  let changed = false;
+  w.forEach(e => { if (!e.iso) { e.iso = ruToIso(e.date) || todayKey(); changed = true; } });
+  w.sort((a,b) => a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0);
+  if (changed) save('weights', w);
+  return w;
+}
 function renderWeight() {
   const s = settings();
-  const weights = load('weights', []);
+  const weights = loadWeights();
   const last = weights.length ? weights[weights.length-1].kg : null;
   const heroTxt = document.getElementById('weightHeroTxt');
   if (last && s.goalWeight) {
@@ -561,17 +707,172 @@ function renderWeight() {
 function addWeight() {
   const kg = parseFloat(document.getElementById('weightInput').value);
   if (!kg) return;
-  const weights = load('weights', []);
-  weights.push({ kg, date: new Date().toLocaleDateString('ru-RU') });
+  const weights = loadWeights();
+  const iso = currentDate;
+  const entry = { kg, iso, date: new Date(iso + 'T00:00:00').toLocaleDateString('ru-RU') };
+  const existing = weights.findIndex(w => w.iso === iso);
+  if (existing >= 0) weights[existing] = entry; else weights.push(entry);
+  weights.sort((a,b) => a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0);
   save('weights', weights);
   document.getElementById('weightInput').value = '';
   renderWeight();
 }
 function delWeight(i) {
-  const weights = load('weights', []);
+  const weights = loadWeights();
   weights.splice(i,1);
   save('weights', weights);
   renderWeight();
+}
+
+// ---------- progress ----------
+let chartRange = 7; // 7, 30, or 0 (=all)
+function setRange(n, btn) {
+  chartRange = n;
+  document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderProgress();
+}
+function rangeDates() {
+  const out = [];
+  if (chartRange > 0) {
+    const now = new Date();
+    for (let i = chartRange - 1; i >= 0; i--) {
+      const x = new Date(now); x.setDate(now.getDate() - i); out.push(localKey(x));
+    }
+    return out;
+  }
+  // "all" — from earliest logged day (or weight) to today
+  let earliest = todayKey();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf('day_') === 0) { const dt = k.slice(4); if (dt < earliest) earliest = dt; }
+  }
+  const w = loadWeights();
+  if (w.length && w[0].iso < earliest) earliest = w[0].iso;
+  const start = new Date(earliest + 'T00:00:00'), end = new Date(todayKey() + 'T00:00:00');
+  for (let x = new Date(start); x <= end; x.setDate(x.getDate() + 1)) out.push(localKey(new Date(x)));
+  return out.length ? out : [todayKey()];
+}
+const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function shortLabel(key) {
+  const d = new Date(key + 'T00:00:00');
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+}
+
+// generic vertical-bar chart -> SVG string
+function barChartSVG(dates, values, opts) {
+  opts = opts || {};
+  const color = opts.color || '#6FC7C0';
+  const goal = opts.goal || 0;
+  const n = dates.length;
+  const barW = n > 31 ? 8 : n > 14 ? 16 : 26;
+  const gap = n > 31 ? 3 : n > 14 ? 6 : 10;
+  const padL = 6, padR = 6, padTop = 16, padBot = 26;
+  const W = padL + padR + n * barW + (n - 1) * gap;
+  const H = 180, plotH = H - padTop - padBot;
+  const maxV = Math.max(goal, ...values, 1);
+  const y = v => padTop + plotH - (v / maxV) * plotH;
+  let bars = '';
+  const labelEvery = Math.ceil(n / 7);
+  for (let i = 0; i < n; i++) {
+    const x = padL + i * (barW + gap);
+    const v = values[i] || 0;
+    const bh = Math.max(v > 0 ? 3 : 0, (v / maxV) * plotH);
+    const by = padTop + plotH - bh;
+    if (v > 0) bars += `<rect x="${x}" y="${by}" width="${barW}" height="${bh}" rx="4" fill="${color}" stroke="#29140F" stroke-width="2"/>`;
+    if (n <= 14 && v > 0) bars += `<text x="${x + barW/2}" y="${by - 4}" font-size="9" font-weight="700" fill="#29140F" text-anchor="middle">${v >= 1000 ? (v/1000).toFixed(v>=10000?0:1)+'k' : v}</text>`;
+    if (i % labelEvery === 0 || i === n-1) bars += `<text x="${x + barW/2}" y="${H - 8}" font-size="9" font-weight="600" fill="#8A6A3A" text-anchor="middle">${esc(shortLabel(dates[i]))}</text>`;
+  }
+  let goalLine = '';
+  if (goal > 0) {
+    const gy = y(goal);
+    goalLine = `<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="#D6303A" stroke-width="2" stroke-dasharray="5 4"/>`;
+  }
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${goalLine}${bars}</svg>`;
+}
+
+// line chart for weight -> SVG string
+function lineChartSVG(points, opts) { // points: [{iso, kg}]
+  opts = opts || {};
+  const goal = opts.goal || null;
+  const n = points.length;
+  const stepX = n > 20 ? 20 : n > 10 ? 34 : 52;
+  const padL = 34, padR = 14, padTop = 16, padBot = 26;
+  const W = Math.max(300, padL + padR + Math.max(1, n - 1) * stepX);
+  const H = 180, plotH = H - padTop - padBot;
+  const kgs = points.map(p => p.kg);
+  let lo = Math.min(...kgs, goal || Infinity), hi = Math.max(...kgs, goal || -Infinity);
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.15; lo -= pad; hi += pad;
+  const x = i => padL + (n === 1 ? (W - padL - padR)/2 : i * ((W - padL - padR) / (n - 1)));
+  const y = v => padTop + plotH - ((v - lo) / (hi - lo)) * plotH;
+  // y grid labels (min / mid / max)
+  let grid = '';
+  [lo, (lo+hi)/2, hi].forEach(v => {
+    const gy = y(v);
+    grid += `<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="#F0DFC0" stroke-width="1"/>`;
+    grid += `<text x="4" y="${gy+3}" font-size="9" font-weight="600" fill="#8A6A3A">${v.toFixed(1)}</text>`;
+  });
+  let goalLine = '';
+  if (goal) { const gy = y(goal); goalLine = `<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="#D6303A" stroke-width="2" stroke-dasharray="5 4"/><text x="${W-padR}" y="${gy-4}" font-size="9" font-weight="700" fill="#D6303A" text-anchor="end">цель</text>`; }
+  let path = '', dots = '', labels = '';
+  const labelEvery = Math.ceil(n / 6);
+  points.forEach((p, i) => {
+    const px = x(i), py = y(p.kg);
+    path += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
+    dots += `<circle cx="${px}" cy="${py}" r="4" fill="#E792C0" stroke="#29140F" stroke-width="2"/>`;
+    if (i % labelEvery === 0 || i === n-1) labels += `<text x="${px}" y="${H-8}" font-size="9" font-weight="600" fill="#8A6A3A" text-anchor="middle">${esc(shortLabel(p.iso))}</text>`;
+  });
+  const line = n > 1 ? `<path d="${path}" fill="none" stroke="#29140F" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : '';
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}${goalLine}${line}${dots}${labels}</svg>`;
+}
+
+function renderProgress() {
+  const s = settings();
+  const dates = rangeDates();
+  const days = dates.map(k => load('day_' + k, null));
+
+  // steps
+  const steps = days.map(d => d && d.steps ? d.steps : 0);
+  const stepsWrap = document.getElementById('stepsChart');
+  const loggedSteps = steps.filter(v => v > 0);
+  if (loggedSteps.length) {
+    const avg = Math.round(loggedSteps.reduce((a,b)=>a+b,0) / loggedSteps.length);
+    const best = Math.max(...steps);
+    document.getElementById('stepsSub').textContent = `Среднее ${avg.toLocaleString('ru-RU')} · максимум ${best.toLocaleString('ru-RU')}` + (s.goalSteps ? ` · цель ${s.goalSteps.toLocaleString('ru-RU')}` : '');
+    stepsWrap.innerHTML = barChartSVG(dates, steps, { color: '#6FC7C0', goal: s.goalSteps || 0 });
+  } else {
+    document.getElementById('stepsSub').textContent = 'Пока нет записей о шагах за этот период';
+    stepsWrap.innerHTML = '<div class="chart-empty">Нет данных 🐸</div>';
+  }
+
+  // weight (only days that have a measurement, within range)
+  const first = dates[0], last = dates[dates.length-1];
+  const wAll = loadWeights().filter(w => w.iso >= first && w.iso <= last);
+  const wWrap = document.getElementById('weightChart');
+  if (wAll.length) {
+    const change = +(wAll[wAll.length-1].kg - wAll[0].kg).toFixed(1);
+    const arrow = change < 0 ? '▼' : change > 0 ? '▲' : '=';
+    document.getElementById('weightChartSub').textContent = `${wAll[0].kg} → ${wAll[wAll.length-1].kg} кг (${arrow} ${Math.abs(change)} кг)` + (s.goalWeight ? ` · цель ${s.goalWeight} кг` : '');
+    wWrap.innerHTML = lineChartSVG(wAll.map(w => ({ iso: w.iso, kg: w.kg })), { goal: s.goalWeight || null });
+  } else {
+    document.getElementById('weightChartSub').textContent = 'Пока нет записей веса за этот период';
+    wWrap.innerHTML = '<div class="chart-empty">Нет данных 🐸</div>';
+  }
+
+  // calories
+  const cals = days.map(d => d && d.food ? d.food.reduce((a,f)=>a+f.kcal,0) : 0);
+  const calWrap = document.getElementById('calChart');
+  const loggedCals = cals.filter(v => v > 0);
+  if (loggedCals.length) {
+    const avg = Math.round(loggedCals.reduce((a,b)=>a+b,0) / loggedCals.length);
+    document.getElementById('calSub').textContent = `Среднее ${avg.toLocaleString('ru-RU')} ккал` + (s.goalKcal ? ` · норма ${s.goalKcal.toLocaleString('ru-RU')}` : '');
+    calWrap.innerHTML = barChartSVG(dates, cals, { color: '#F2994A', goal: s.goalKcal || 0 });
+  } else {
+    document.getElementById('calSub').textContent = 'Пока нет записей о питании за этот период';
+    calWrap.innerHTML = '<div class="chart-empty">Нет данных 🐸</div>';
+  }
 }
 
 // ---------- settings ----------
@@ -598,6 +899,7 @@ const hour = new Date().getHours();
 document.getElementById('greetTxt').innerHTML =
   (hour < 6 ? 'Доброй ночи, Анна!' : hour < 12 ? 'Доброе утро, Анна!' : hour < 18 ? 'Добрый день, Анна!' : 'Добрый вечер, Анна!') +
   '<span id="dateTxt"></span>';
+refreshDateBar();
 renderHome();
 </script>
 </body>
